@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root {
+  --paper: #f3efe6; --paper-2: #ebe5d8; --ink: #1c1b19; --ink-2: #57534b; --rule: #cfc7b6;
+  --bad: #c8381b; --bad-soft: rgba(200, 56, 27, .16); --ok: #1f6b63; --queue: #b7791f; --queue-soft: rgba(183, 121, 31, .18);
+  --after: #7a7466; --after-soft: rgba(122, 116, 102, .18);
+  --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #15171a; --paper-2: #1d2024; --ink: #ece6d8; --ink-2: #a8a192; --rule: #3a3d42;
+          --bad: #ff6a45; --bad-soft: rgba(255, 106, 69, .18); --ok: #5fc2b6; --queue: #e0a646; --queue-soft: rgba(224,166,70,.2);
+          --after: #9a9384; --after-soft: rgba(154, 147, 132, .2); }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--sans); }
+main { max-width: 1120px; margin: 0 auto; padding: 40px 24px 64px; }
+.brand { font: 600 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); display: flex; gap: 14px; align-items: center; }
+.brand .stamp { border: 1.5px solid currentColor; padding: 4px 8px; border-radius: 2px; }
+.brand .stamp.FAIL { color: var(--bad); } .brand .stamp.PASS { color: var(--ok); } .brand .stamp.INCONCLUSIVE { color: var(--queue); }
+h1 { font: 500 clamp(28px, 4.2vw, 46px)/1.08 var(--serif); margin: 18px 0 12px; letter-spacing: -.01em; max-width: 22ch; }
+h1 em { font-style: italic; color: var(--bad); }
+h1 em.ok { color: var(--ok); }
+.lede { font-size: 18px; max-width: 62ch; color: var(--ink); margin: 0 0 18px; }
+.lede b { font-family: var(--mono); font-weight: 600; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 22px; font: 12px/1.4 var(--mono); color: var(--ink-2); margin: 0 0 34px; }
+.meta span b { color: var(--ink); font-weight: 600; }
+h2 { font: 500 22px/1.2 var(--serif); margin: 44px 0 6px; }
+.sub { color: var(--ink-2); margin: 0 0 16px; max-width: 70ch; }
+figure { margin: 0 0 18px; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 3px; padding: 14px 16px 6px; }
+figcaption { display: flex; justify-content: space-between; gap: 12px; font: 12px/1.4 var(--mono); color: var(--ink-2); margin-bottom: 6px; flex-wrap: wrap; }
+figcaption .tag { font-weight: 700; color: var(--ink); letter-spacing: .08em; text-transform: uppercase; }
+figcaption .v.FAIL { color: var(--bad); font-weight: 700; } figcaption .v.PASS { color: var(--ok); font-weight: 700; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { font-family: var(--mono); font-size: 11px; fill: var(--ink-2); }
+svg .lane { stroke: var(--rule); stroke-width: 1; }
+svg .lanelabel { fill: var(--ink); font-size: 12px; font-weight: 600; }
+svg .tick { stroke: var(--rule); }
+svg .replyrule { stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 3 3; }
+svg .mark { cursor: pointer; }
+svg .msg { stroke: var(--ink); stroke-width: 1.6; fill: none; }
+svg .msg.bad { stroke: var(--bad); stroke-width: 2.2; }
+svg .msg.after { stroke: var(--after); }
+svg .band.bad { fill: var(--bad-soft); stroke: var(--bad); stroke-width: 1; }
+svg .band.after { fill: var(--after-soft); stroke: var(--after); stroke-width: 1; }
+svg .band.queue { fill: var(--queue-soft); stroke: var(--queue); stroke-width: 1; }
+svg .band.serve { fill: none; stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 2 2; }
+svg .bandlabel { font-size: 11px; }
+svg .bandlabel.bad { fill: var(--bad); font-weight: 600; }
+svg .bandlabel.queue { fill: var(--queue); }
+svg .mark:hover .msg, svg .mark.sel .msg { stroke-width: 3.2; }
+svg .mark.sel .band { stroke-width: 2; }
+.keyline { display: flex; flex-wrap: wrap; gap: 8px 20px; font: 12px var(--mono); color: var(--ink-2); margin: 4px 0 0; }
+.keyline i { display: inline-block; width: 18px; height: 10px; vertical-align: -1px; margin-right: 6px; border: 1px solid; }
+.k-bad { background: var(--bad-soft); border-color: var(--bad) !important; } .k-after { background: var(--after-soft); border-color: var(--after) !important; }
+.k-queue { background: var(--queue-soft); border-color: var(--queue) !important; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin: 8px 0 0; }
+.facts div { padding: 14px 16px 14px 0; }
+.facts b { display: block; font: 500 26px/1.1 var(--serif); }
+.facts b.bad { color: var(--bad); } .facts b.ok { color: var(--ok); }
+.facts span { font-size: 13px; color: var(--ink-2); }
+.strip { display: grid; grid-template-columns: 110px 1fr; align-items: end; gap: 10px; margin: 8px 0; }
+.strip .lbl { font: 12px/1.3 var(--mono); color: var(--ink-2); padding-bottom: 2px; }
+.strip .lbl b { color: var(--ink); display: block; }
+.strip svg rect.s { fill: var(--ink); } .strip svg rect.s.bad { fill: var(--bad); } .strip svg rect.q { fill: var(--queue); opacity: .8; }
+table { width: 100%; border-collapse: collapse; font: 12px/1.45 var(--mono); }
+th { text-align: left; font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--rule); padding: 6px 8px; position: sticky; top: 0; background: var(--paper); }
+td { padding: 4px 8px; border-bottom: 1px solid var(--paper-2); white-space: nowrap; }
+td.num { text-align: right; }
+tr.hit td { background: var(--bad-soft); }
+tr.hit.okhit td { background: var(--queue-soft); }
+.rawwrap { max-height: 360px; overflow: auto; border: 1px solid var(--rule); border-radius: 3px; }
+.tabs { display: flex; gap: 6px; margin: 0 0 10px; }
+.tabs button { font: 12px var(--mono); background: none; border: 1px solid var(--rule); color: var(--ink-2); padding: 5px 10px; border-radius: 2px; cursor: pointer; }
+.tabs button[aria-pressed=true] { border-color: var(--ink); color: var(--ink); }
+pre.cmd { font: 12px/1.5 var(--mono); background: var(--paper-2); border: 1px solid var(--rule); padding: 12px 14px; overflow: auto; border-radius: 3px; }
+footer { margin-top: 48px; font-size: 12px; color: var(--ink-2); border-top: 1px solid var(--rule); padding-top: 14px; }
+.tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--paper); font: 12px/1.35 var(--mono); padding: 6px 8px; border-radius: 2px; opacity: 0; transition: opacity .1s; max-width: 300px; }
+@media (max-width: 640px) { main { padding: 24px 16px 48px; } .strip { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div class="tip" id="tip"></div>
+<script>
+const DATA = /*__DATA__*/null;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = us => Math.abs(us) >= 1000 ? (us / 1000).toFixed(2) + " ms" : us.toFixed(1) + " µs";
+const NS = "http://www.w3.org/2000/svg";
+function S(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+
+function render(rule) {
+  const c = rule.candidate, b = rule.baseline;
+  const fails = c.verdict === "FAIL";
+  const app = $("#app");
+  const forb = rule.forbidden.join(", ");
+  const head = fails
+    ? `In the candidate, ${esc(rule.server)} waits on <em>${esc(forb)}</em> before it replies.`
+    : c.verdict === "PASS" ? `${esc(rule.server)} replies without waiting on <em class="ok">${esc(forb)}</em>.`
+    : `Not enough evidence to judge ${esc(rule.server)}.`;
+  let lede = `<b>${c.violations}/${c.checked}</b> requests to <b>${esc(rule.server)}</b> waited on <b>${esc(forb)}</b> before ${esc(rule.server)} replied`;
+  if (b) lede += `; in the baseline, <b>${b.violations}/${b.checked}</b>`;
+  lede += ".";
+  if (c.reason) lede += ` <span style="color:var(--queue)">${esc(c.reason)}.</span>`;
+  app.innerHTML = `
+    <div class="brand"><span>replypath ${esc(DATA.version)}</span><span class="stamp ${c.verdict}">${c.verdict}</span><span>QNX ${esc(c.release)} · ${esc(c.node)} · ${esc(c.cpus)} CPU</span></div>
+    <h1>${head}</h1>
+    <p class="lede">${lede}</p>
+    <div class="meta">
+      <span>rule <b>${esc(rule.id)}</b>: ${esc(rule.server)} must not wait on ${esc(forb)} before replying${rule.clients.length ? " to " + esc(rule.clients.join(", ")) : ""}</span>
+      <span>candidate <b>${esc(c.trace)}</b> · ${c.events.toLocaleString()} kernel events</span>
+      ${b ? `<span>baseline <b>${esc(b.trace)}</b> · ${b.events.toLocaleString()} kernel events</span>` : ""}
+    </div>
+    <h2>One request, side by side</h2>
+    <p class="sub">Each line is a message the QNX kernel recorded. Both drawings are lined up on the moment ${esc(rule.server)} replies (the dashed line). Click any line to see its raw kernel events below.</p>
+    ${b && b.featured ? `<figure id="fb"><figcaption><span><span class="tag">Baseline</span> · ${esc(b.trace)}</span><span class="v ${b.verdict}">${b.verdict}</span></figcaption><svg></svg></figure>` : ""}
+    ${c.featured ? `<figure id="fc"><figcaption><span><span class="tag">Candidate</span> · ${esc(c.trace)}</span><span class="v ${c.verdict}">${c.verdict}</span></figcaption><svg></svg></figure>` : ""}
+    <div class="keyline"><span><i class="k-bad"></i>waiting on ${esc(forb)} inside the reply</span><span><i class="k-after"></i>call made after the reply</span><span><i class="k-queue"></i>waiting in ${esc(rule.server)}'s queue</span></div>
+    <div class="facts" id="facts"></div>
+    <h2>Every request</h2>
+    <p class="sub">Bar height is how long ${esc(rule.server)} took to answer once it had the request; red bars waited on ${esc(forb)}. Amber below the line is time spent queued behind earlier work, which is not a contract breach.</p>
+    <div id="strips"></div>
+    <h2>Raw kernel events</h2>
+    <p class="sub">The evidence behind the drawing: COMM and thread-state events from the .kev file, times relative to the reply.</p>
+    <div class="tabs" id="tabs"></div>
+    <div class="rawwrap"><table><thead><tr><th>#</th><th>t</th><th>cpu</th><th>event</th><th>process / thread</th><th>data</th></tr></thead><tbody id="raw"></tbody></table></div>
+    <h2>Reproduce</h2>
+    <pre class="cmd">python -m replypath check --contract contract.toml ${esc(c.trace)}${b ? " --baseline " + esc(b.trace) : ""} --html report.html</pre>
+    <footer>Generated from QNX kernel event traces (tracelogger -w). No application logging is used: the order of send, receive and reply events is the evidence.</footer>`;
+
+  // shared time scale across both drawings
+  const sides = [b, c].filter(s => s && s.featured);
+  let lo = 0, hi = 0;
+  for (const s of sides) for (const m of s.featured.marks) { lo = Math.min(lo, m.t0 ?? 0, m.t1 ?? 0); hi = Math.max(hi, m.t0 ?? 0, m.t1 ?? 0); }
+  const pad = Math.max(150, (hi - lo) * .06);
+  lo -= pad; hi += pad;
+  if (b && b.featured) draw($("#fb svg"), b, lo, hi, "b");
+  if (c.featured) draw($("#fc svg"), c, lo, hi, "c");
+
+  const f = [];
+  if (c.featured) f.push(`<div><b class="${fails ? "bad" : "ok"}">${fmt(c.featured.service_us)}</b><span>candidate: ${esc(rule.server)} held the request</span></div>`);
+  if (b && b.featured) f.push(`<div><b>${fmt(b.featured.service_us)}</b><span>baseline: ${esc(rule.server)} held the request</span></div>`);
+  if (c.featured && c.featured.chains.length) f.push(`<div><b class="bad">${esc(c.featured.chains[c.featured.chains.length - 1])}</b><span>wait chain inside the reply</span></div>`);
+  f.push(`<div><b>${c.checked}${b ? " / " + b.checked : ""}</b><span>complete requests checked${b ? " (candidate / baseline)" : ""}${c.incomplete ? `, ${c.incomplete} cut off by the capture` : ""}</span></div>`);
+  $("#facts").innerHTML = f.join("");
+
+  const maxS = Math.max(...sides.concat([c, b].filter(Boolean)).flatMap(s => s.strip.map(r => r.s)), 1);
+  const maxQ = Math.max(...[c, b].filter(Boolean).flatMap(s => s.strip.map(r => r.q)), 1);
+  const strips = $("#strips");
+  for (const [name, s] of [["baseline", b], ["candidate", c]]) {
+    if (!s) continue;
+    const row = document.createElement("div");
+    row.className = "strip";
+    row.innerHTML = `<div class="lbl"><b>${name}</b>${s.violations}/${s.checked} red</div>`;
+    const svg = S("svg", { viewBox: `0 0 1000 96`, preserveAspectRatio: "none", height: 96 });
+    const n = s.strip.length, w = 1000 / Math.max(n, 1);
+    s.strip.forEach((r, i) => {
+      const h = Math.max(1.5, 58 * Math.sqrt(r.s / maxS));
+      S("rect", { class: "s" + (r.bad ? " bad" : ""), x: i * w + w * .15, y: 62 - h, width: w * .7, height: h }, svg);
+      const qh = Math.min(32, 32 * Math.sqrt(r.q / maxQ));
+      if (r.q > 0.5) S("rect", { class: "q", x: i * w + w * .15, y: 64, width: w * .7, height: qh }, svg);
+    });
+    S("line", { x1: 0, x2: 1000, y1: 63, y2: 63, stroke: "currentColor", "stroke-opacity": .25 }, svg);
+    row.appendChild(svg);
+    strips.appendChild(row);
+  }
+
+  const tabs = $("#tabs");
+  for (const [name, s] of [["candidate", c], ["baseline", b]]) {
+    if (!s || !s.raw) continue;
+    const btn = document.createElement("button");
+    btn.textContent = `${name} · ${s.raw.length} events`;
+    btn.onclick = () => { showRaw(s.raw); for (const x of tabs.children) x.setAttribute("aria-pressed", x === btn); };
+    tabs.appendChild(btn);
+  }
+  if (tabs.firstChild) tabs.firstChild.click();
+}
+
+let currentRaw = null;
+function showRaw(raw, hits = [], ok = false) {
+  currentRaw = raw;
+  $("#raw").innerHTML = raw.map(r => `<tr data-i="${r.i}" class="${hits.includes(r.i) ? "hit" + (ok ? " okhit" : "") : ""}"><td class="num">${r.i}</td><td class="num">${r.t.toFixed(2)} µs</td><td class="num">${r.cpu}</td><td>${esc(r.name)}</td><td>${esc(r.who)}</td><td>${esc(r.words)}</td></tr>`).join("");
+}
+
+function draw(svg, side, lo, hi, key) {
+  const F = side.featured, lanes = F.lanes;
+  const W = 1000, L = 150, R = 20, top = 26, gap = 46, H = top + gap * (lanes.length - 1) + 34;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const x = t => L + (t - lo) / (hi - lo) * (W - L - R);
+  const y = i => top + i * gap;
+  // time ticks every nice step
+  const span = hi - lo, step = [100, 200, 250, 500, 1000, 2000, 5000].find(s => span / s <= 9) || 10000;
+  for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) {
+    S("line", { class: "tick", x1: x(t), x2: x(t), y1: top - 10, y2: H - 22 }, svg);
+    const tx = S("text", { x: x(t), y: H - 8, "text-anchor": "middle" }, svg); tx.textContent = (t > 0 ? "+" : "") + fmt(t);
+  }
+  lanes.forEach((n, i) => {
+    S("line", { class: "lane", x1: L - 8, x2: W - R, y1: y(i), y2: y(i) }, svg);
+    const t = S("text", { class: "lanelabel", x: L - 14, y: y(i) + 4, "text-anchor": "end" }, svg); t.textContent = n;
+  });
+  S("line", { class: "replyrule", x1: x(0), x2: x(0), y1: top - 16, y2: H - 22 }, svg);
+  const rl = S("text", { x: x(0) + 6, y: top - 8 }, svg); rl.textContent = "reply";
+  const bandH = 12;
+  for (const m of F.marks) {
+    const g = S("g", { class: "mark" }, svg);
+    const cls = m.on_path === true ? "bad" : m.on_path === false ? "after" : "";
+    if (m.kind === "wait" || m.kind === "queue" || m.kind === "serve") {
+      const bc = m.kind === "queue" ? "queue" : m.kind === "serve" ? "serve" : cls;
+      const x0 = x(m.t0), x1 = x(m.t1);
+      S("rect", { class: "band " + bc, x: Math.min(x0, x1), y: y(m.lane) - bandH / 2, width: Math.max(2, Math.abs(x1 - x0)), height: bandH, rx: 1 }, g);
+      if (Math.abs(x1 - x0) > 120 && m.kind === "wait") { const t = S("text", { class: "bandlabel " + bc, x: Math.min(x0, x1) + 6, y: y(m.lane) - bandH / 2 - 5 }, g); t.textContent = m.label + " · " + fmt(m.t1 - m.t0); }
+      if (m.kind === "queue" && Math.abs(x1 - x0) > 120) { const t = S("text", { class: "bandlabel queue", x: Math.min(x0, x1) + 6, y: y(m.lane) + bandH / 2 + 13 }, g); t.textContent = "queued · " + fmt(m.t1 - m.t0); }
+    } else {
+      const x0 = x(m.t0), x1 = Math.max(x(m.t1), x0 + 1.5);
+      S("line", { class: "msg " + cls, x1: x0, y1: y(m.from), x2: x1, y2: y(m.to) }, g);
+      S("circle", { cx: x1, cy: y(m.to), r: 2.6, fill: "currentColor", class: "msg " + cls }, g);
+      // fat invisible hit area
+      S("line", { x1: x0, y1: y(m.from), x2: x1, y2: y(m.to), stroke: "transparent", "stroke-width": 14 }, g);
+    }
+    g.addEventListener("mousemove", ev => { const tp = $("#tip"); tp.textContent = `${m.label} · ${fmt(m.t0)}${m.t1 != null && m.t1 !== m.t0 ? " → " + fmt(m.t1) : ""}`; tp.style.left = ev.clientX + 12 + "px"; tp.style.top = ev.clientY + 12 + "px"; tp.style.opacity = 1; });
+    g.addEventListener("mouseleave", () => { $("#tip").style.opacity = 0; });
+    g.addEventListener("click", () => {
+      document.querySelectorAll(".mark.sel").forEach(e => e.classList.remove("sel"));
+      g.classList.add("sel");
+      const hits = (m.events || []).filter(i => i >= 0);
+      const btns = [...$("#tabs").children];
+      const want = key === "c" ? 0 : 1;
+      if (btns[want]) { btns.forEach((bb, k) => bb.setAttribute("aria-pressed", k === want)); }
+      showRaw(side.raw, hits, cls !== "bad");
+      const row = hits.length && document.querySelector(`#raw tr[data-i="${hits[0]}"]`);
+      if (row) row.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  }
+}
+
+if (DATA && DATA.rules.length) render(DATA.rules[0]);
+</script>
+</body>
+</html>

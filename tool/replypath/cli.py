@@ -50,7 +50,18 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--contract", required=True, help="contract .toml")
     c.add_argument("--baseline", help="baseline .kev trace to compare against")
     c.add_argument("--json", help="write the result as JSON to this file")
+    c.add_argument("--html", help="write a self-contained HTML report to this file")
+    p = sub.add_parser("capture", help="record a kernel trace on a QNX target over ssh")
+    p.add_argument("--target", required=True, help="user@host of the QNX target")
+    p.add_argument("--run", help="command to run on the target while tracing (the scenario)")
+    p.add_argument("--seconds", type=int, default=2, help="how long tracelogger records (default 2)")
+    p.add_argument("--identity", help="ssh private key file")
+    p.add_argument("-o", "--out", required=True, help="local .kev file to write")
     a = ap.parse_args(argv)
+
+    if a.cmd == "capture":
+        from .capture import capture
+        return capture(a.target, a.out, a.run, a.seconds, a.identity)
 
     try:
         rules = contract.load(a.contract)
@@ -79,6 +90,10 @@ def main(argv: list[str] | None = None) -> int:
     if a.json:
         with open(a.json, "w", encoding="utf-8") as f:
             json.dump(out, f, indent=2)
+    if a.html:
+        from . import report
+        report.render(rules, (model, results, a.trace), (base[0], base[1], a.baseline) if base else None, a.html)
+        print(f"report: {a.html}")
     verdicts = {r.verdict for r in results}
     return 1 if contract.FAIL in verdicts else 2 if contract.INCONCLUSIVE in verdicts else 0
 
