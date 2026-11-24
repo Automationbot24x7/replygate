@@ -1,0 +1,87 @@
+"""Command line: replypath check --contract rules.toml candidate.kev [--baseline base.kev] [--json out.json]
+
+Exit codes: 0 every rule passes, 1 a rule fails, 2 a rule is inconclusive (and none fails),
+3 usage or input error.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from . import __version__, analyze, contract, kev
+
+
+def _summarise(model: analyze.Model, res: contract.RuleResult) -> dict:
+    tr = model.trace
+
+    def us(a, b):
+        return round(tr.us(b - a), 1) if a is not None and b is not None else None
+
+    def req(r: analyze.Request) -> dict:
+        return {
+            "client": model.tname(r.client), "server_thread": model.tname(r.server_thread),
+            "queue_us": us(r.t_send, r.t_recv), "service_us": us(r.t_recv, r.t_reply),
+            "nested": [{"to": " -> ".join(model.pname(p) for p in chain), "us": us(n.t_send, n.t_done),
+                        "event": n.ev_send} for chain, n in r.waits()],
+            "events": {"send": r.ev_send, "receive": r.ev_recv, "reply": r.ev_reply},
+        }
+
+    return {
+        "rule": res.rule.id, "verdict": res.verdict, "reason": res.reason,
+        "server": res.rule.server, "must_not_wait_on": res.rule.must_not_wait_on,
+        "checked": res.checked, "violations": len(res.violations), "incomplete": res.incomplete,
+        "first_violation": req(res.violations[0]) if res.violations else None,
+        "example_clean": req(res.clean[0]) if res.clean else None,
+    }
+
+
+def run_check(rules: list[contract.Rule], path: str) -> tuple[analyze.Model, list[contract.RuleResult]]:
+    model = analyze.build(kev.read(path))
+    return model, [contract.check(model, r) for r in rules]
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="replypath", description="Check reply-path contracts on QNX 8.0 kernel traces (.kev).")
+    ap.add_argument("--version", action="version", version=f"replypath {__version__}")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("check", help="check a candidate trace against a contract")
+    c.add_argument("trace", help="candidate .kev trace")
+    c.add_argument("--contract", required=True, help="contract .toml")
+    c.add_argument("--baseline", help="baseline .kev trace to compare against")
+    c.add_argument("--json", help="write the result as JSON to this file")
+    a = ap.parse_args(argv)
+
+    try:
+        rules = contract.load(a.contract)
+        model, results = run_check(rules, a.trace)
+        base = run_check(rules, a.baseline) if a.baseline else None
+    except (OSError, ValueError) as err:
+        print(f"replypath: {err}", file=sys.stderr)
+        return 3
+
+    out = {"trace": a.trace, "qnx": model.trace.header.get("TRACE_SYS_RELEASE"),
+           "rules": [_summarise(model, r) for r in results]}
+    if base:
+        out["baseline"] = {"trace": a.baseline, "rules": [_summarise(base[0], r) for r in base[1]]}
+    for i, r in enumerate(results):
+        line = f"{r.verdict:12s} {r.rule.id}: {len(r.violations)}/{r.checked} requests to {r.rule.server} waited on {', '.join(r.rule.must_not_wait_on)} before the reply"
+        if base:
+            b = base[1][i]
+            line += f"  (baseline {len(b.violations)}/{b.checked})"
+        if r.reason:
+            line += f"  [{r.reason}]"
+        print(line)
+        if r.violations:
+            v = out["rules"][i]["first_violation"]
+            hops = ", ".join(f"{n['to']} {n['us']} us" for n in v["nested"])
+            print(f"             first: {v['client']} -> {v['server_thread']}: service {v['service_us']} us, waited on: {hops}")
+    if a.json:
+        with open(a.json, "w", encoding="utf-8") as f:
+            json.dump(out, f, indent=2)
+    verdicts = {r.verdict for r in results}
+    return 1 if contract.FAIL in verdicts else 2 if contract.INCONCLUSIVE in verdicts else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

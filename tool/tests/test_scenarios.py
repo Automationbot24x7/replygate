@@ -1,0 +1,102 @@
+"""Regression tests on real QNX 8.0 traces captured from the fixture on QEMU (examples/traces)."""
+import os
+import tempfile
+import unittest
+
+from replypath import analyze, cli, contract, kev
+
+HERE = os.path.dirname(__file__)
+TRACES = os.path.join(HERE, "..", "..", "examples", "traces")
+CONTRACT = os.path.join(HERE, "..", "..", "examples", "probe.toml")
+
+
+def verdict(trace_path, contract_path=CONTRACT):
+    rules = contract.load(contract_path)
+    model, results = cli.run_check(rules, trace_path)
+    return results[0]
+
+
+def t(name):
+    return os.path.join(TRACES, name + ".kev")
+
+
+class ReaderTests(unittest.TestCase):
+    def test_header_and_names(self):
+        tr = kev.read(t("baseline"))
+        self.assertEqual(tr.header["TRACE_SYS_RELEASE"], "8.0.0")
+        self.assertGreater(tr.cycles_per_sec, 0)
+        model = analyze.build(tr)
+        names = set(model.proc_names.values())
+        self.assertTrue({"lh_client", "lh_control", "lh_audit"} <= names)
+
+    def test_rejects_non_trace(self):
+        with tempfile.NamedTemporaryFile("wb", suffix=".kev", delete=False) as f:
+            f.write(b"not a trace")
+        with self.assertRaises(ValueError):
+            kev.read(f.name)
+        os.unlink(f.name)
+
+
+class VerdictTests(unittest.TestCase):
+    def test_baseline_passes(self):
+        r = verdict(t("baseline"))
+        self.assertEqual((r.verdict, len(r.violations), r.checked), ("PASS", 0, 100))
+
+    def test_regression_fails_every_request(self):
+        r = verdict(t("regression"))
+        self.assertEqual((r.verdict, len(r.violations), r.checked), ("FAIL", 100, 100))
+
+    def test_pulse_is_not_a_wait(self):
+        self.assertEqual(verdict(t("pulse-allowed")).verdict, "PASS")
+
+    def test_two_hop_chain_is_caught(self):
+        r = verdict(t("chain-hidden"))
+        self.assertEqual(r.verdict, "FAIL")
+        model = analyze.build(kev.read(t("chain-hidden")))
+        chains = [[model.pname(p) for p in c] for c, _ in r.violations[0].waits()]
+        self.assertIn(["lh_policy", "lh_audit"], chains)
+
+    def test_multithreaded_server(self):
+        self.assertEqual(verdict(t("threads-after")).verdict, "PASS")
+        r = verdict(t("threads-before"))
+        self.assertEqual((r.verdict, len(r.violations)), ("FAIL", 100))
+
+    def test_slow_audit_after_reply_is_queueing_not_a_violation(self):
+        # In the baseline the client often waits in control's queue while control talks to audit.
+        # That is reported as queue time, never as a reply-path wait.
+        model = analyze.build(kev.read(t("baseline")))
+        r = contract.check(model, contract.load(CONTRACT)[0])
+        queued = [q for q in r.clean if model.trace.us(q.t_recv - q.t_send) > 500]
+        self.assertGreater(len(queued), 0)
+        self.assertEqual(r.verdict, "PASS")
+
+
+class InconclusiveTests(unittest.TestCase):
+    def test_truncated_capture(self):
+        raw = open(t("regression"), "rb").read()
+        tr = kev.read(t("regression"))
+        start = raw.index(b"TRACE_HEADER_END::") + 18 + int(tr.header["TRACE_SYSPAGE_LEN"])
+        with tempfile.NamedTemporaryFile("wb", suffix=".kev", delete=False) as f:
+            f.write(raw[: start + 16 * 300])        # header + only the first 300 events
+        r = verdict(f.name)
+        os.unlink(f.name)
+        self.assertEqual(r.verdict, "INCONCLUSIVE")
+
+    def test_server_not_in_capture(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as f:
+            f.write('[[rule]]\nid="x"\nserver="no_such_server"\nmust_not_wait_on=["lh_audit"]\n')
+        r = verdict(t("baseline"), f.name)
+        os.unlink(f.name)
+        self.assertEqual(r.verdict, "INCONCLUSIVE")
+        self.assertIn("no_such_server", r.reason)
+
+
+class CliTests(unittest.TestCase):
+    def test_exit_codes(self):
+        self.assertEqual(cli.main(["check", "--contract", CONTRACT, t("baseline")]), 0)
+        self.assertEqual(cli.main(["check", "--contract", CONTRACT, t("regression"), "--baseline", t("baseline")]), 1)
+        self.assertEqual(cli.main(["check", "--contract", "missing.toml", t("baseline")]), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
