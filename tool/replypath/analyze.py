@@ -44,6 +44,13 @@ class Request:
     t_reply: int | None = None
     ev_reply: int = -1
     nested: list[Nested] = field(default_factory=list)
+    replied_by: Thread | None = None   # set when a different thread of the server sent the reply (hand-off)
+    priority: int | None = None        # client thread priority when it sent the request
+    server_prio: int | None = None     # highest priority the server thread ran at while holding it (inheritance)
+
+    @property
+    def handoff(self) -> bool:
+        return self.replied_by is not None and self.replied_by != self.server_thread
 
     @property
     def complete(self) -> bool:
@@ -92,6 +99,7 @@ def build(trace: kev.Trace) -> Model:
     queued: dict[tuple[int, int], Request] = {}     # (server pid, rcvid) -> request sent, not yet received
     held: dict[Thread, list[Request]] = {}          # server thread -> requests taken, not yet replied
     nested_open: dict[Thread, Nested] = {}          # server thread -> its outstanding nested send
+    prio: dict[Thread, int] = {}                    # last seen priority per thread
     requests: list[Request] = []
     unmatched = 0
 
@@ -101,7 +109,15 @@ def build(trace: kev.Trace) -> Model:
                 proc_names[e.words[1]] = _base(e.text(2))
             elif e.code == kev.PR_THREAD_NAME and len(e.words) >= 2:
                 thread_names[(e.words[0], e.words[1])] = e.text(2)
-            elif e.code == 1 and len(e.words) >= 2:          # THRUNNING
+            elif e.code < 63 and len(e.words) >= 3:          # thread state change: pid, tid, priority, policy
+                th = (e.words[0], e.words[1])
+                prio[th] = e.words[2]
+                for r in held.get(th, ()):                   # priority the server ran at while holding a request
+                    if r.server_prio is None or e.words[2] > r.server_prio:
+                        r.server_prio = e.words[2]
+                if e.code == 1:                              # THRUNNING
+                    current[e.cpu] = th
+            elif e.code == 1 and len(e.words) >= 2:
                 current[e.cpu] = (e.words[0], e.words[1])
             continue
         if e.cls != kev.C_COMM or len(e.words) < 2:
@@ -111,7 +127,7 @@ def build(trace: kev.Trace) -> Model:
             rcvid, dst = e.words[0], e.words[1]
             if me is None:
                 continue
-            r = Request(me, dst, rcvid, e.ts, e.index)
+            r = Request(me, dst, rcvid, e.ts, e.index, priority=prio.get(me))
             queued[(dst, rcvid)] = r
             requests.append(r)
             if me in held and held[me]:                      # a server sending while holding requests
@@ -132,13 +148,20 @@ def build(trace: kev.Trace) -> Model:
                 n.t_done, n.ev_done = e.ts, e.index
             if me is None:
                 continue
-            lst = held.get(me, [])
-            for i, r in enumerate(lst):
-                if r.client == target:
-                    r.t_reply, r.ev_reply = e.ts, e.index
-                    lst.pop(i)
+            # the reply normally comes from the thread that took the request; otherwise look for a
+            # hand-off (another thread of the same server replies, e.g. a worker or delayed reply)
+            found = False
+            for th in [me] + [t for t in held if t[0] == me[0] and t != me]:
+                lst = held.get(th, [])
+                for i, r in enumerate(lst):
+                    if r.client == target:
+                        r.t_reply, r.ev_reply, r.replied_by = e.ts, e.index, me
+                        lst.pop(i)
+                        found = True
+                        break
+                if found:
                     break
-            else:
+            if not found:
                 unmatched += 1
     open_at_end = sum(1 for r in requests if r.t_reply is None)
     return Model(trace, proc_names, thread_names, requests, open_at_end, unmatched)

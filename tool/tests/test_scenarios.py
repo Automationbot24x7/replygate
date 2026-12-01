@@ -100,3 +100,30 @@ class CliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MapTests(unittest.TestCase):
+    def test_map_finds_the_hidden_chain(self):
+        from replypath import mapper
+        maps = {m.name: m for m in mapper.build_map(analyze.build(kev.read(t("chain-hidden"))))}
+        self.assertIn("lh_policy -> lh_audit", maps["lh_control"].waits)
+
+    def test_starter_contract_catches_a_new_wait(self):
+        # Freeze the pulse build (control waits on nothing), then the regression must FAIL.
+        from replypath import mapper
+        maps = mapper.build_map(analyze.build(kev.read(t("pulse-allowed"))))
+        with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as f:
+            f.write(mapper.starter_toml(maps, "pulse-allowed.kev"))
+        rules = [r for r in contract.load(f.name) if r.server == "lh_control"]
+        os.unlink(f.name)
+        self.assertEqual(rules[0].may_wait_on, [])
+        _, res = cli.run_check(rules, t("regression"))
+        self.assertEqual(res[0].verdict, "FAIL")
+        _, res = cli.run_check(rules, t("pulse-allowed"))
+        self.assertEqual(res[0].verdict, "PASS")
+
+    def test_real_system_two_way_wait(self):
+        from replypath import mapper
+        maps = mapper.build_map(analyze.build(kev.read(t("system-workload"))))
+        cyc = [set(c) for c in mapper.cycles(maps)]
+        self.assertIn({"procnto-smp-instr", "devb-eide"}, cyc)

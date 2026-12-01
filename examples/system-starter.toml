@@ -1,0 +1,40 @@
+# Starter reply-path contract written by `replypath map` from ../examples/traces/system-workload.kev
+# Each rule freezes what the server waited on, while holding a client, in that capture.
+# A future trace that shows any NEW wait inside these servers' replies will FAIL.
+# Delete rules you do not care about; move waits you want gone into must_not_wait_on.
+
+[[rule]]
+id = "procnto-smp-instr-reply-path"
+server = "procnto-smp-instr"
+may_wait_on = ["devb-eide"]
+min_requests = 20
+allow_handoff = true   # 4 replies came from another thread of this server
+# seen: 2641 requests from slog2info x604, sh x341, dd x236; hold p99 557.0 us
+
+[[rule]]
+id = "devb-eide-reply-path"
+server = "devb-eide"
+may_wait_on = ["procnto-smp-instr"]
+min_requests = 20
+# seen: 331 requests from tracelogger x93, dd x68, sh x39; hold p99 1340.7 us
+
+[[rule]]
+id = "pipe-reply-path"
+server = "pipe"
+may_wait_on = ["procnto-smp-instr"]
+min_requests = 20
+# seen: 178 requests from sh x82, sort x35, cat x13; hold p99 62.9 us
+
+[[rule]]
+id = "io-usb-otg-reply-path"
+server = "io-usb-otg"
+may_wait_on = ["procnto-smp-instr"]
+min_requests = 20
+# seen: 76 requests from io-sock x76; hold p99 458.1 us
+
+[[rule]]
+id = "io-sock-reply-path"
+server = "io-sock"
+may_wait_on = ["procnto-smp-instr"]
+min_requests = 20
+# seen: 47 requests from ping x47; hold p99 186.7 us

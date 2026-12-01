@@ -51,6 +51,10 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--baseline", help="baseline .kev trace to compare against")
     c.add_argument("--json", help="write the result as JSON to this file")
     c.add_argument("--html", help="write a self-contained HTML report to this file")
+    m = sub.add_parser("map", help="list what every server waits on inside its replies; write a starter contract")
+    m.add_argument("trace", help=".kev trace of the system doing real work")
+    m.add_argument("--toml", help="write a starter contract (allowlist rules) to this file")
+    m.add_argument("--min-requests", type=int, default=5, help="ignore servers with fewer complete requests (default 5)")
     p = sub.add_parser("capture", help="record a kernel trace on a QNX target over ssh")
     p.add_argument("--target", required=True, help="user@host of the QNX target")
     p.add_argument("--run", help="command to run on the target while tracing (the scenario)")
@@ -62,6 +66,20 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "capture":
         from .capture import capture
         return capture(a.target, a.out, a.run, a.seconds, a.identity)
+    if a.cmd == "map":
+        from . import mapper
+        try:
+            model = analyze.build(kev.read(a.trace))
+        except (OSError, ValueError) as err:
+            print(f"replypath: {err}", file=sys.stderr)
+            return 3
+        maps = mapper.build_map(model)
+        print(mapper.render_table(maps, model, a.min_requests))
+        if a.toml:
+            with open(a.toml, "w", encoding="utf-8") as f:
+                f.write(mapper.starter_toml(maps, a.trace, a.min_requests))
+            print(f"\nstarter contract: {a.toml}")
+        return 0
 
     try:
         rules = contract.load(a.contract)
@@ -76,7 +94,11 @@ def main(argv: list[str] | None = None) -> int:
     if base:
         out["baseline"] = {"trace": a.baseline, "rules": [_summarise(base[0], r) for r in base[1]]}
     for i, r in enumerate(results):
-        line = f"{r.verdict:12s} {r.rule.id}: {len(r.violations)}/{r.checked} requests to {r.rule.server} waited on {', '.join(r.rule.must_not_wait_on)} before the reply"
+        what = ", ".join(r.rule.must_not_wait_on)
+        if r.rule.may_wait_on is not None:
+            allowed = ", ".join(r.rule.may_wait_on) or "nothing"
+            what = (what + " or " if what else "") + f"anything outside [{allowed}]"
+        line = f"{r.verdict:12s} {r.rule.id}: {len(r.violations)}/{r.checked} requests to {r.rule.server} waited on {what} before the reply"
         if base:
             b = base[1][i]
             line += f"  (baseline {len(b.violations)}/{b.checked})"

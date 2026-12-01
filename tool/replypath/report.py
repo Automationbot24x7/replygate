@@ -72,22 +72,26 @@ def _lanes_and_marks(model: analyze.Model, req: analyze.Request, after: analyze.
 
 
 def _raw_events(model: analyze.Model, req: analyze.Request, after: analyze.Request | None) -> list[dict]:
-    lo = req.ev_send
-    hi = max([req.ev_reply] + ([after.ev_reply] if after and after.ev_reply >= 0 else []))
+    # select by TIME, not file position: tracelogger writes each CPU's events in separate buffers
+    lo = req.t_send
+    hi = max([req.t_reply] + ([after.t_reply] if after and after.t_reply is not None else []))
     pids = {req.client[0], req.server_pid} | {n.target_pid for _, n in req.waits()}
     if after:
         pids.add(after.server_pid)
+    pids.discard(1)   # procnto: the process manager's own traffic is noise unless it is a role
     out = []
     t0 = req.t_reply
     current: dict[int, tuple[int, int]] = {}
     for e in model.trace.events:
-        if e.index > hi:
+        if e.ts > hi:
             break
         if e.cls == kev.C_PR_TH and e.code == 1 and len(e.words) >= 2:
             current[e.cpu] = (e.words[0], e.words[1])
-        if e.index < lo:
+        if e.ts < lo:
             continue
         me = current.get(e.cpu)
+        if e.cls == kev.C_COMM and len(e.words) >= 2 and 1 in (e.words[1], me[0] if me else -1) and e.code != 10:
+            continue
         if e.cls == kev.C_COMM and len(e.words) >= 2:
             if e.code in (10, 11):
                 dst = (e.words[1], e.words[0])
