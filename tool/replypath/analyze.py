@@ -78,6 +78,7 @@ class Model:
     requests: list[Request]
     open_at_end: int            # requests still in flight when the capture stopped
     unmatched_replies: int      # replies whose request started before the capture
+    prio_min: dict = field(default_factory=dict)   # thread -> lowest priority seen (its own, un-inherited)
 
     def pname(self, pid: int) -> str:
         return self.proc_names.get(pid, f"pid{pid}")
@@ -100,6 +101,7 @@ def build(trace: kev.Trace) -> Model:
     held: dict[Thread, list[Request]] = {}          # server thread -> requests taken, not yet replied
     nested_open: dict[Thread, Nested] = {}          # server thread -> its outstanding nested send
     prio: dict[Thread, int] = {}                    # last seen priority per thread
+    prio_min: dict[Thread, int] = {}
     requests: list[Request] = []
     unmatched = 0
 
@@ -112,6 +114,8 @@ def build(trace: kev.Trace) -> Model:
             elif e.code < 63 and len(e.words) >= 3:          # thread state change: pid, tid, priority, policy
                 th = (e.words[0], e.words[1])
                 prio[th] = e.words[2]
+                if e.code == 5 and e.words[2] and (th not in prio_min or e.words[2] < prio_min[th]):
+                    prio_min[th] = e.words[2]               # own priority: what it waits for work at (RECEIVE)
                 for r in held.get(th, ()):                   # priority the server ran at while holding a request
                     if r.server_prio is None or e.words[2] > r.server_prio:
                         r.server_prio = e.words[2]
@@ -140,6 +144,7 @@ def build(trace: kev.Trace) -> Model:
             if r is None or me is None or me[0] != e.words[1]:
                 continue
             r.server_thread, r.t_recv, r.ev_recv = me, e.ts, e.index
+            r.server_prio = prio.get(me)                     # priority it runs at when it takes the request
             held.setdefault(me, []).append(r)
         elif e.code in (10, 11):                             # REPLY_MESSAGE / ERROR -> (tid, pid) of the waiting sender
             target: Thread = (e.words[1], e.words[0])
@@ -164,4 +169,4 @@ def build(trace: kev.Trace) -> Model:
             if not found:
                 unmatched += 1
     open_at_end = sum(1 for r in requests if r.t_reply is None)
-    return Model(trace, proc_names, thread_names, requests, open_at_end, unmatched)
+    return Model(trace, proc_names, thread_names, requests, open_at_end, unmatched, prio_min)

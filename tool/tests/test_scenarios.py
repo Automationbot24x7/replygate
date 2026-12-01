@@ -127,3 +127,32 @@ class MapTests(unittest.TestCase):
         maps = mapper.build_map(analyze.build(kev.read(t("system-workload"))))
         cyc = [set(c) for c in mapper.cycles(maps)]
         self.assertIn({"procnto-smp-instr", "devb-eide"}, cyc)
+
+
+class BrakeTests(unittest.TestCase):
+    """Brake-by-wire fixture at real-time priorities (pedal 50, ctl 40, recorder 10)."""
+    C = os.path.join(HERE, "..", "..", "examples", "brake.toml")
+
+    def v(self, name):
+        _, res = cli.run_check(contract.load(self.C), t(name))
+        return res[0]
+
+    def test_lab_and_field(self):
+        for name, want in [("brake-good", "PASS"), ("brake-bad", "FAIL"), ("brake-after", "PASS"),
+                           ("brake-chain", "FAIL"), ("brake-good-3t", "PASS"), ("brake-bad-3t", "FAIL"),
+                           ("field-good", "PASS"), ("field-bad", "FAIL")]:
+            self.assertEqual(self.v(name).verdict, want, name)
+
+    def test_bad_build_fails_every_request_even_in_the_lab(self):
+        r = self.v("brake-bad")
+        self.assertEqual(len(r.violations), r.checked)
+        self.assertGreaterEqual(r.checked, 190)
+
+    def test_priority_inheritance_is_visible(self):
+        m = analyze.build(kev.read(t("brake-bad")))
+        r = contract.check(m, contract.load(self.C)[0]).violations[0]
+        self.assertEqual(r.priority, 50)                       # pedal
+        self.assertEqual(r.server_prio, 50)                    # brake_ctl inherited 50 (own 40)
+        rec = r.nested[0].request
+        self.assertEqual(rec.server_prio, 50)                  # edr_log inherited 50 (own 10)
+        self.assertEqual(m.prio_min.get(rec.server_thread), 10)

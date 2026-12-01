@@ -1,0 +1,9 @@
+# Brake-by-wire: the brake controller must answer the pedal without waiting on the
+# event data recorder (or anything that waits on it). Recording must stay off the reply path.
+[[rule]]
+id = "brake-reply-never-waits-on-recorder"
+server = "brake_ctl"
+clients = ["brake_pedal"]
+must_not_wait_on = ["edr_log", "diag_svc"]
+min_requests = 50
+budget_us = 1000

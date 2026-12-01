@@ -35,6 +35,7 @@ class Rule:
     min_requests: int = 1
     may_wait_on: list[str] | None = None      # allowlist; None = no allowlist
     allow_handoff: bool = False
+    budget_us: float | None = None             # optional client latency budget, shown for context only
 
     def forbidden_in(self, names: list[str]) -> list[str]:
         """Process names on a wait chain that break this rule."""
@@ -68,7 +69,8 @@ def load(path: str) -> list[Rule]:
                               must_not_wait_on=list(r.get("must_not_wait_on", [])),
                               may_wait_on=list(r["may_wait_on"]) if "may_wait_on" in r else None,
                               clients=list(r.get("clients", [])), min_requests=int(r.get("min_requests", 1)),
-                              allow_handoff=bool(r.get("allow_handoff", False))))
+                              allow_handoff=bool(r.get("allow_handoff", False)),
+                              budget_us=float(r["budget_us"]) if "budget_us" in r else None))
         except KeyError as k:
             raise ValueError(f"{path}: rule {i+1} is missing {k}") from None
     if not rules:
