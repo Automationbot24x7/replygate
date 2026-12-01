@@ -106,7 +106,8 @@ def render_table(maps: list[ServerMap], model: Model, min_requests: int = 1) -> 
                      f"{waits}{'  [' + ', '.join(extra) + ']' if extra else ''}")
     cyc = cycles(maps)
     if cyc:
-        lines += ["", "Two-way waits (each waits on the other inside a reply; the shape of a send-hierarchy deadlock):"]
+        lines += ["", "Two-way waits between processes (each waits on the other inside some replies; check that separate threads or",
+                  "priorities keep them apart, as QNX's own managers do; in your own services this is a send-hierarchy smell):"]
         lines += ["  " + " -> ".join(c) for c in cyc]
     return "\n".join(lines)
 

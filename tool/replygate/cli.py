@@ -98,6 +98,9 @@ def main(argv: list[str] | None = None) -> int:
         if r.rule.may_wait_on is not None:
             allowed = ", ".join(r.rule.may_wait_on) or "nothing"
             what = (what + " or " if what else "") + f"anything outside [{allowed}]"
+        seen = sorted({model.pname(p) for v in r.violations for c, _ in v.waits() for p in c if r.rule.forbidden_in([model.pname(p)])})
+        if seen:
+            what = ", ".join(seen)
         line = f"{r.verdict:12s} {r.rule.id}: {len(r.violations)}/{r.checked} requests to {r.rule.server} waited on {what} before the reply"
         if base:
             b = base[1][i]

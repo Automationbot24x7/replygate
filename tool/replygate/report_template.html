@@ -111,10 +111,11 @@ function render(rule) {
     thesis = `Client latency p99: candidate <b>${us(c.lat.p99)}</b>, baseline <b>${us(b.lat.p99)}</b>`;
     if (rule.budget_us) {
       const ok = v => v <= rule.budget_us;
-      thesis += ok(c.lat.p99) && ok(b.lat.p99) ? `, both inside the ${us(rule.budget_us)} budget, so a timing test passes both. `
+      thesis += ok(c.lat.p99) && ok(b.lat.p99) ? `, both inside the ${us(rule.budget_us)} budget, so a budget test passes both. `
               : `; budget ${us(rule.budget_us)}${ok(c.lat.p99) ? "" : ", candidate over"}${ok(b.lat.p99) ? "" : ", baseline over"}. `;
     } else thesis += ". ";
-    thesis += fails ? `The kernel event order shows the dependency directly: <span class="bad">${c.violations} of ${c.checked}</span> candidate requests waited on ${esc(forbTxt)} before ${esc(rule.server)} replied; ${b.violations} of ${b.checked} in the baseline.`
+    const obs = (c.observed && c.observed.length) ? c.observed.join(" and ") : forbTxt;
+    thesis += fails ? `The kernel event order shows why, on every request: <span class="bad">${c.violations} of ${c.checked}</span> candidate requests waited on ${esc(obs)} before ${esc(rule.server)} replied; ${b.violations} of ${b.checked} in the baseline.`
                     : `${c.violations} of ${c.checked} candidate requests waited on ${esc(forbTxt)} before the reply.`;
   } else {
     thesis = `${c.violations} of ${c.checked} requests waited on ${esc(forbTxt)} before ${esc(rule.server)} replied. Client latency p50 ${us(c.lat.p50)}, p99 ${us(c.lat.p99)}.`;
@@ -123,7 +124,7 @@ function render(rule) {
   const row = (k, cv, bv, bad) => `<tr><td class="k">${k}</td><td class="${bad ? "bad" : ""}">${cv}</td>${b ? `<td>${bv}</td>` : ""}</tr>`;
   const chainC = c.featured && c.featured.chains.length ? esc(c.featured.chains.join(", ")) : "none";
   const chainB = b && b.featured && b.featured.chains.length ? esc(b.featured.chains.join(", ")) : "none";
-  const fix = fails ? `<p class="fix"><b>Fix:</b> take ${esc(forbTxt)} off ${esc(rule.server)}'s reply path. Reply first and notify it with a pulse (MsgSendPulse), or hand the work to another thread.</p>` : "";
+  const fix = fails ? `<p class="fix"><b>Fix:</b> take ${esc((c.observed && c.observed.length) ? c.observed.join(" and ") : forbTxt)} off ${esc(rule.server)}'s reply path. Reply first and notify it with a pulse (MsgSendPulse), or hand the work to another thread.</p>` : "";
 
   $("#app").innerHTML = `
     <div class="top"><span class="tool">replygate ${esc(DATA.version)}</span><span class="chip ${c.verdict}">${c.verdict}</span><span>QNX ${esc(c.release)} · ${esc(c.node)} · ${esc(c.cpus)} CPU · ${c.events.toLocaleString()} kernel events</span></div>

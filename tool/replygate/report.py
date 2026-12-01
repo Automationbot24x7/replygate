@@ -30,7 +30,8 @@ def _following_call(model: analyze.Model, req: analyze.Request, names: set[str])
 
 
 def _lane_label(model: analyze.Model, th, ran_at: int | None) -> str:
-    name = model.tname(th)
+    proc, thread = model.pname(th[0]), model.thread_names.get(th)
+    name = f"{proc} · {thread}" if thread and thread != proc else proc
     base = model.prio_min.get(th)
     if ran_at is not None and base is not None and ran_at > base:
         return f"{name} · prio {ran_at} (own {base})"
@@ -147,7 +148,10 @@ def _side(model: analyze.Model, res: contract.RuleResult, path: str) -> dict:
     reqs = res.violations + res.clean
     lat = [model.trace.us(r.t_reply - r.t_send) for r in reqs]
     hold = [model.trace.us(r.t_reply - r.t_recv) for r in reqs]
-    data = {"trace": os.path.basename(path), "verdict": res.verdict, "reason": res.reason,
+    forb = set(res.rule.must_not_wait_on)
+    seen_bad = sorted({model.pname(p) for r in res.violations for c, _ in r.waits() for p in c
+                       if model.pname(p) in forb or (res.rule.may_wait_on is not None and model.pname(p) not in res.rule.may_wait_on)})
+    data = {"trace": os.path.basename(path), "verdict": res.verdict, "reason": res.reason, "observed": seen_bad,
             "checked": res.checked, "violations": len(res.violations), "incomplete": res.incomplete,
             "lat": {"p50": round(_pct(lat, 50), 1), "p99": round(_pct(lat, 99), 1), "max": round(max(lat), 1) if lat else 0},
             "hold": {"p50": round(_pct(hold, 50), 1), "p99": round(_pct(hold, 99), 1)},

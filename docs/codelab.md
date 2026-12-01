@@ -94,7 +94,7 @@ MsgReply(rcvid, EOK, &rep, sizeof rep);
 
 Record it exactly as in step 3, with `./brake_ctl before` and `/tmp/bad.kev`.
 
-**You should see** something like `p50_us=147 p99_us=311`. Slower on average, but still far inside a 1 ms budget, so a latency test would pass this build. Timing under QEMU is also noisy: in one of our runs the good build's p99 (409 us) was higher than the bad build's (288 us). Timing alone cannot tell these builds apart reliably. The order of kernel events can.
+**You should see** something like `p50_us=147 p99_us=311`. Slower on average, but still far inside a 1 ms budget, so a budget test would pass this build, and a regression test would only say "slower". Timing under QEMU is also noisy: in one of our runs the good build's p99 (409 us) was higher than the bad build's (288 us). Timing tells you something changed, not why. The order of kernel events shows exactly what changed.
 
 ## Step 6: Find the hidden wait by hand
 
@@ -121,7 +121,7 @@ Two things to notice:
 1. A second send happens between `brake_ctl` taking the request and replying to it. The pedal now waits for the recorder, on every request, even when the recorder is fast.
 2. **Priority inheritance:** `brake_ctl` runs at 50, the pedal's priority, and so does `edr_log`. The low-priority recorder's work, and any stall in its storage, now runs at the brake's priority.
 
-If the recorder's storage stalls for 20 ms once in a while, the pedal waits 20 ms. In the repository's field capture (`examples/traces/field-bad.kev`) the pedal's p99 is 22 ms. The good build's is 53 µs.
+If the recorder's storage stalls for 20 ms once in a while, the pedal waits 20 ms. In the repository's stall-injection capture (`examples/traces/field-bad.kev`, every 50th record stalls 20 ms) the pedal's p99 is 22 ms. The good build's is 53 µs.
 
 ## Step 7: Turn it into a rule
 
@@ -145,7 +145,7 @@ python -m replygate check --contract ../examples/brake.toml ../good.kev         
 python -m replygate check --contract ../examples/brake.toml ../bad.kev --baseline ../good.kev --html report.html   # FAIL, exit 1
 ```
 
-**You should see** `FAIL ... 200/200 requests to brake_ctl waited on edr_log, diag_svc before the reply (baseline 0/200)`. Open `report.html`: the drawing lines up one request from each build on the moment `brake_ctl` replies, the red band is the wait inside the reply, and the lanes show `brake_ctl prio 50 (own 40)` and `edr_writer prio 50 (own 10)`. Click any line to see the kernel events you just read by hand.
+**You should see** `FAIL ... 200/200 requests to brake_ctl waited on edr_log before the reply (baseline 0/200)`. Open `report.html`: the drawing lines up one request from each build on the moment `brake_ctl` replies, the red band is the wait inside the reply, and the lanes show `brake_ctl · ctl-0 prio 50 (own 40)` and `edr_log · edr_writer prio 50 (own 10)`. Click any line to see the kernel events you just read by hand.
 
 ## Step 8: Fix it yourself
 

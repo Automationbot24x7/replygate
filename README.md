@@ -44,16 +44,16 @@ python -m unittest discover -s tests -t .
 
 `fixture/brakefix.c` is a small QNX program with four roles (chosen by `argv[0]`), all SCHED_FIFO: `brake_pedal` (priority 50) sends a request every millisecond to `brake_ctl` (40), which computes the brake pressure and records it to `edr_log`, an event data recorder (10). The good build notifies the recorder with a pulse after replying. The bad build sends the record synchronously before replying.
 
-All numbers below come from captures on QNX 8.0.0 under QEMU (x86_64, 2 CPUs, KVM), 200 requests each.
+All numbers below come from captures on QNX 8.0 under QEMU (x86_64, 2 CPUs, KVM), 200 requests each. `brake_ctl` sits below its client's priority on purpose: a QNX server inherits the priority of the client it is serving, so it runs at 50 while it handles the pedal.
 
 | Capture | Pedal latency p50 / p99 | Replygate |
 |---|---|---|
 | Lab, good (recorder always fast) | 25 us / 59 us | PASS, 0 of 200 waited on edr_log |
 | Lab, bad | 147 us / 311 us | **FAIL, 200 of 200** |
-| Field, good (every 50th record stalls 20 ms) | 24 us / 53 us | PASS |
-| Field, bad | 129 us / **22.07 ms** | FAIL |
+| Stall injected, good (every 50th record stalls 20 ms) | 24 us / 53 us | PASS |
+| Stall injected, bad | 129 us / **22.07 ms** | FAIL |
 
-In the lab both builds stay inside a 1 ms budget, so a timing test passes both. The kernel event order shows the dependency on every request. The report also shows priority inheritance: inside the pedal's reply, `brake_ctl` ran at priority 50 (its own is 40) and `edr_log` ran at 50 (its own is 10).
+In the lab both builds stay inside a 1 ms budget, so a budget test passes both. A regression test would say the bad build is slower, but not why, and not that its worst case is now set by the recorder. The kernel event order shows the dependency, and its cause, on every request. ("Stall injected" is fault injection under QEMU, not road data.) The report also shows priority inheritance: inside the pedal's reply, `brake_ctl` ran at priority 50 (its own is 40) and `edr_log` ran at 50 (its own is 10).
 
 Other captured cases: reply first then a synchronous call (PASS, shows as queueing), a two-hop chain `brake_ctl -> diag_svc -> edr_log` (FAIL, chain named), and three-thread servers (good PASS, bad FAIL).
 
@@ -61,18 +61,18 @@ Other captured cases: reply first then a synchronous call (PASS, shows as queuei
 
 `examples/traces/system-workload.kev` is 4 seconds of ordinary activity (find, ls, sort, ping, slog2info, pidin, dd): 80,855 kernel events, 3,273 complete requests, analysed in about half a second. `replygate map` shows, among others:
 
-- `procnto` waits on `devb-eide` inside 36 of 2,641 replies, and `devb-eide` waits on `procnto` inside 51 of 331: a two-way wait, which QNX's own design handles, and exactly the shape to keep out of your own services.
+- `procnto` waits on `devb-eide` inside 36 of 2,641 replies (loading programs from disk), and `devb-eide` waits on `procnto` inside 51 of 331. That is a two-way wait between processes; QNX's own managers keep it safe with separate thread pools, and `map` flags the shape so you can check the same in your own services.
 - `io-usb-otg` waits on `procnto` inside 40 of 76 replies it gives `io-sock`.
 
 ## How it works
 
 - **Trace reader** (`tool/replygate/kev.py`): pure Python reader for the `.kev` format (text header, syspage, 16-byte events, combined events, per-CPU buffers). Cross-checked against QNX's `traceprinter`: identical counts for thread states, send, receive and reply events, and process and thread names. No QNX libraries are needed on the host, so CI runs without the SDP or a licence.
 - **Request model** (`analyze.py`): a client's `SND_MESSAGE` (rcvid, server pid) is matched to the server thread's `REC_MESSAGE` and to the `REPLY_MESSAGE` back to the client thread; the running thread per CPU comes from thread-state events. Any synchronous send the receiving thread makes before replying is a wait inside the reply, and chains are followed. Time spent queued before the server takes the request is reported separately and is never a violation. Pulses never count as waits. Client priority, inherited server priority and each thread's own priority come from the same events.
-- **Why not the IDE's System Profiler?** It is a viewer. Replygate is headless and assertable: a rule file, an exit code, a diff against a baseline, and a report as a CI artifact.
+- **With the IDE's System Profiler:** System Profiler is where you explore a trace. Replygate complements it with what a pipeline needs: a rule file, an exit code, a diff against a baseline, and a report as a CI artifact, reading the same `.kev` files.
 
 ## Build and run on QNX 8.0
 
-- **QNX version:** QNX SDP 8.0 (installed with patch set 8.0.6; target kernel 8.0.0), free non-commercial licence via QNX Everywhere.
+- **QNX version:** QNX SDP 8.0 (patch set 8.0.6; the target reports release 8.0.0), free non-commercial licence via QNX Everywhere.
 - **Target:** QEMU x86_64 image from `mkqnximage --type=qemu` on an Ubuntu 24.04 host (WSL2 works; see `docs/wsl-qemu.md`).
 - **Toolchain:** `qcc -Vgcc_ntox86_64` (GCC 12.2) from the SDP.
 
