@@ -1,8 +1,8 @@
-"""`replypath map`: list every server in a trace and what it waits on while a client is
+"""`replygate map`: list every server in a trace and what it waits on while a client is
 blocked on it, then (optionally) write a starter contract that freezes today's behaviour.
 
-    replypath map system.kev                     # table on stdout
-    replypath map system.kev --toml starter.toml # allowlist rules: future traces FAIL on any new wait
+    replygate map system.kev                     # table on stdout
+    replygate map system.kev --toml starter.toml # allowlist rules: future traces FAIL on any new wait
 
 A "wait inside the reply" is a synchronous MsgSend made by the server thread that holds a
 client's request, before it replies (followed through chains). Pulses and queue time are not waits.
@@ -112,7 +112,7 @@ def render_table(maps: list[ServerMap], model: Model, min_requests: int = 1) -> 
 
 
 def starter_toml(maps: list[ServerMap], source: str, min_requests: int = 5) -> str:
-    out = ["# Starter reply-path contract written by `replypath map` from " + source,
+    out = ["# Starter reply-path contract written by `replygate map` from " + source,
            "# Each rule freezes what the server waited on, while holding a client, in that capture.",
            "# A future trace that shows any NEW wait inside these servers' replies will FAIL.",
            "# Delete rules you do not care about; move waits you want gone into must_not_wait_on.", ""]

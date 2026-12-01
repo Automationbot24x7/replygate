@@ -1,4 +1,4 @@
-"""Command line: replypath check --contract rules.toml candidate.kev [--baseline base.kev] [--json out.json]
+"""Command line: replygate check --contract rules.toml candidate.kev [--baseline base.kev] [--json out.json]
 
 Exit codes: 0 every rule passes, 1 a rule fails, 2 a rule is inconclusive (and none fails),
 3 usage or input error.
@@ -42,8 +42,8 @@ def run_check(rules: list[contract.Rule], path: str) -> tuple[analyze.Model, lis
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="replypath", description="Check reply-path contracts on QNX 8.0 kernel traces (.kev).")
-    ap.add_argument("--version", action="version", version=f"replypath {__version__}")
+    ap = argparse.ArgumentParser(prog="replygate", description="Check reply-path contracts on QNX 8.0 kernel traces (.kev).")
+    ap.add_argument("--version", action="version", version=f"replygate {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="check a candidate trace against a contract")
     c.add_argument("trace", help="candidate .kev trace")
@@ -71,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             model = analyze.build(kev.read(a.trace))
         except (OSError, ValueError) as err:
-            print(f"replypath: {err}", file=sys.stderr)
+            print(f"replygate: {err}", file=sys.stderr)
             return 3
         maps = mapper.build_map(model)
         print(mapper.render_table(maps, model, a.min_requests))
@@ -86,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
         model, results = run_check(rules, a.trace)
         base = run_check(rules, a.baseline) if a.baseline else None
     except (OSError, ValueError) as err:
-        print(f"replypath: {err}", file=sys.stderr)
+        print(f"replygate: {err}", file=sys.stderr)
         return 3
 
     out = {"trace": a.trace, "qnx": model.trace.header.get("TRACE_SYS_RELEASE"),

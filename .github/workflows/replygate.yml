@@ -1,7 +1,7 @@
 # Gate merges on reply-path contracts. Traces are recorded on a QNX 8.0 target (QEMU or a
-# hardware rig) with `replypath capture` and committed or uploaded as artifacts; the check
+# hardware rig) with `replygate capture` and committed or uploaded as artifacts; the check
 # itself is plain Python, so CI needs no QNX SDP and no licence.
-name: reply-path
+name: replygate
 
 on:
   push:
@@ -22,22 +22,22 @@ jobs:
 
       - name: Baseline keeps the contract
         working-directory: tool
-        run: python -m replypath check --contract ../examples/probe.toml ../examples/traces/baseline.kev
+        run: python -m replygate check --contract ../examples/brake.toml ../examples/traces/brake-good.kev
 
       - name: Gate the candidate (this demo candidate is meant to fail)
         id: gate
         working-directory: tool
         continue-on-error: true   # remove this line in a real project so a FAIL blocks the merge
         run: >
-          python -m replypath check --contract ../examples/probe.toml
-          ../examples/traces/regression.kev --baseline ../examples/traces/baseline.kev
-          --html ../reply-path-report.html --json ../reply-path.json
+          python -m replygate check --contract ../examples/brake.toml
+          ../examples/traces/brake-bad.kev --baseline ../examples/traces/brake-good.kev
+          --html ../replygate-report.html --json ../replygate.json
 
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: reply-path-report
+          name: replygate-report
           path: |
-            reply-path-report.html
-            reply-path.json
+            replygate-report.html
+            replygate.json

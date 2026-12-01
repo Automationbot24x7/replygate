@@ -1,7 +1,0 @@
-# The day-1 probe fixture: control must answer the client before it talks to audit.
-[[rule]]
-id = "control-reply-never-waits-on-audit"
-server = "lh_control"
-clients = ["lh_client"]
-must_not_wait_on = ["lh_audit"]
-min_requests = 10

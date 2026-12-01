@@ -3,15 +3,15 @@
 A contract file (TOML) lists rules such as:
 
     [[rule]]
-    id = "control-reply-never-waits-on-audit"
-    server = "lh_control"             # process name (basename) of the server
-    clients = ["lh_client"]           # optional: only requests from these processes
-    must_not_wait_on = ["lh_audit"]   # processes the server must not call synchronously before replying
+    id = "brake-reply-never-waits-on-recorder"
+    server = "brake_ctl"              # process name (basename) of the server
+    clients = ["brake_pedal"]        # optional: only requests from these processes
+    must_not_wait_on = ["edr_log"]    # processes the server must not call synchronously before replying
     may_wait_on = ["procnto"]         # optional allowlist: ANY other process on the reply path is a violation
     min_requests = 10                 # optional: fewer matching requests = inconclusive (default 1)
     allow_handoff = false             # optional: accept replies sent by a different server thread
 
-`replypath map trace.kev --toml starter.toml` writes allowlist rules from what a trace shows.
+`replygate map trace.kev --toml starter.toml` writes allowlist rules from what a trace shows.
 
 Verdicts: PASS (all matching requests clean), FAIL (at least one violation),
 INCONCLUSIVE (no or too few complete matching requests, or the capture dropped events).

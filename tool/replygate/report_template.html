@@ -126,7 +126,7 @@ function render(rule) {
   const fix = fails ? `<p class="fix"><b>Fix:</b> take ${esc(forbTxt)} off ${esc(rule.server)}'s reply path. Reply first and notify it with a pulse (MsgSendPulse), or hand the work to another thread.</p>` : "";
 
   $("#app").innerHTML = `
-    <div class="top"><span class="tool">replypath ${esc(DATA.version)}</span><span class="chip ${c.verdict}">${c.verdict}</span><span>QNX ${esc(c.release)} · ${esc(c.node)} · ${esc(c.cpus)} CPU · ${c.events.toLocaleString()} kernel events</span></div>
+    <div class="top"><span class="tool">replygate ${esc(DATA.version)}</span><span class="chip ${c.verdict}">${c.verdict}</span><span>QNX ${esc(c.release)} · ${esc(c.node)} · ${esc(c.cpus)} CPU · ${c.events.toLocaleString()} kernel events</span></div>
     <h1>${head}</h1>
     <div class="rule"><b>Rule</b><span>${esc(rule.server)} must not wait on ${esc(forbTxt)} before replying to ${esc(who)}</span></div>
     <p class="thesis">${thesis}</p>
@@ -152,7 +152,7 @@ function render(rule) {
     <div class="tabs" id="tabs"></div>
     <div class="rawwrap"><table class="raw"><thead><tr><th>#</th><th>t</th><th>cpu</th><th>event</th><th>thread</th><th>data</th></tr></thead><tbody id="raw"></tbody></table></div>
     <h2>Reproduce</h2>
-    <pre class="cmd">python -m replypath check --contract rules.toml ${esc(c.trace)}${b ? " --baseline " + esc(b.trace) : ""} --html report.html</pre>
+    <pre class="cmd">python -m replygate check --contract rules.toml ${esc(c.trace)}${b ? " --baseline " + esc(b.trace) : ""} --html report.html</pre>
     <footer>Built from QNX kernel event traces (tracelogger -w). No application logging: the order of send, receive and reply events is the evidence.</footer>`;
 
   const sides = [b, c].filter(s => s && s.featured);

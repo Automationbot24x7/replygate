@@ -155,7 +155,11 @@ def _side(model: analyze.Model, res: contract.RuleResult, path: str) -> dict:
             "release": model.trace.header.get("TRACE_SYS_RELEASE", ""),
             "cpus": model.trace.header.get("TRACE_CPU_NUM", ""), "events": len(model.trace.events)}
     if res.violations:
-        feat = max(res.violations, key=lambda r: r.t_reply - r.t_recv)   # the worst wait tells the story
+        # the longest time blocked inside the reply tells the story (not the longest hold, which
+        # can be plain scheduling noise after the wait)
+        def blocked(r):
+            return sum((n.t_done or n.t_send) - n.t_send for n in r.nested)
+        feat = max(res.violations, key=lambda r: (blocked(r), -(r.t_reply - r.t_recv - blocked(r))))
     else:
         pool = sorted(res.clean, key=lambda r: r.t_recv - r.t_send)[:20]
         feat = next((r for r in pool if _following_call(model, r, watch)), pool[0] if pool else None)
