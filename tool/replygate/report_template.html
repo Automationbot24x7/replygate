@@ -153,7 +153,7 @@ function render(rule) {
     <div class="tabs" id="tabs"></div>
     <div class="rawwrap"><table class="raw"><thead><tr><th>#</th><th>t</th><th>cpu</th><th>event</th><th>thread</th><th>data</th></tr></thead><tbody id="raw"></tbody></table></div>
     <h2>Reproduce</h2>
-    <pre class="cmd">python -m replygate check --contract rules.toml ${esc(c.trace)}${b ? " --baseline " + esc(b.trace) : ""} --html report.html</pre>
+    <pre class="cmd">${esc(DATA.command || ("replygate check --contract rules.toml " + c.trace + (b ? " --baseline " + b.trace : "") + " --html report.html"))}</pre>
     <footer>Built from QNX kernel event traces (tracelogger -w). No application logging: the order of send, receive and reply events is the evidence.</footer>`;
 
   const sides = [b, c].filter(s => s && s.featured);

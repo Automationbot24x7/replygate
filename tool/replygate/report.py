@@ -180,8 +180,8 @@ def _side(model: analyze.Model, res: contract.RuleResult, path: str) -> dict:
     return data
 
 
-def render(rules: list[contract.Rule], cand: tuple, base: tuple | None, out_path: str) -> None:
-    payload = {"version": __version__, "rules": []}
+def render(rules: list[contract.Rule], cand: tuple, base: tuple | None, out_path: str, command: str | None = None) -> None:
+    payload = {"version": __version__, "rules": [], "command": command}
     for i, rule in enumerate(rules):
         entry = {"id": rule.id, "server": rule.server, "clients": rule.clients,
                  "forbidden": rule.must_not_wait_on, "allowed": rule.may_wait_on, "budget_us": rule.budget_us,

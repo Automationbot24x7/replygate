@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shlex
 import sys
 
 from . import __version__, analyze, contract, kev
@@ -123,7 +124,8 @@ def main(argv: list[str] | None = None) -> int:
             json.dump(out, f, indent=2)
     if a.html:
         from . import report
-        report.render(rules, (model, results, a.trace), (base[0], base[1], a.baseline) if base else None, a.html)
+        cmd = "replygate " + " ".join(shlex.quote(x) for x in (argv if argv is not None else sys.argv[1:]))
+        report.render(rules, (model, results, a.trace), (base[0], base[1], a.baseline) if base else None, a.html, cmd)
         print(f"report: {a.html}")
     verdicts = {r.verdict for r in results}
     return 1 if contract.FAIL in verdicts else 2 if contract.INCONCLUSIVE in verdicts else 0
