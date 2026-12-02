@@ -23,7 +23,7 @@ def capture(target: str, out: str, run: str | None, seconds: int = 2, identity: 
     if run:
         script += f"{run}; "
     script += "wait $TL; ls -l " + shlex.quote(remote)
-    print(f"capturing {seconds}s on {target} ...", file=sys.stderr)
+    print(f"on {target}: tracelogger -w -s {int(seconds)} -f {remote}" + (f", then {run}" if run else ""), file=sys.stderr)
     r = subprocess.run(["ssh", *opts, target, script], text=True)
     if r.returncode != 0:
         print("replygate: capture on the target failed", file=sys.stderr)
