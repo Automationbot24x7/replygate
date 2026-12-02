@@ -18,9 +18,15 @@ def _summarise(model: analyze.Model, res: contract.RuleResult) -> dict:
     def us(a, b):
         return round(tr.us(b - a), 1) if a is not None and b is not None else None
 
+    def who(th) -> str:          # "brake_ctl (ctl-0)": process first, thread name when it has one
+        if th is None:
+            return "?"
+        p, t = model.pname(th[0]), model.thread_names.get(th)
+        return f"{p} ({t})" if t else p
+
     def req(r: analyze.Request) -> dict:
         return {
-            "client": model.tname(r.client), "server_thread": model.tname(r.server_thread),
+            "client": who(r.client), "server_thread": who(r.server_thread),
             "queue_us": us(r.t_send, r.t_recv), "service_us": us(r.t_recv, r.t_reply),
             "nested": [{"to": " -> ".join(model.pname(p) for p in chain), "us": us(n.t_send, n.t_done),
                         "event": n.ev_send} for chain, n in r.waits()],
@@ -94,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     if base:
         out["baseline"] = {"trace": a.baseline, "rules": [_summarise(base[0], r) for r in base[1]]}
     for i, r in enumerate(results):
-        what = ", ".join(r.rule.must_not_wait_on)
+        what = " or ".join(r.rule.must_not_wait_on)
         if r.rule.may_wait_on is not None:
             allowed = ", ".join(r.rule.may_wait_on) or "nothing"
             what = (what + " or " if what else "") + f"anything outside [{allowed}]"

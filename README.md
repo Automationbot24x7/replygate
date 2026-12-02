@@ -40,6 +40,8 @@ python -m replygate map ../examples/traces/system-workload.kev
 python -m unittest discover -s tests -t .
 ```
 
+Or install it: `pip install .` from the repository root gives you a `replygate` command.
+
 ## The demo: brake-by-wire at real-time priorities
 
 `fixture/brakefix.c` is a small QNX program with four roles (chosen by `argv[0]`), all SCHED_FIFO: `brake_pedal` (priority 50) sends a request every millisecond to `brake_ctl` (40), which computes the brake pressure and records it to `edr_log`, an event data recorder (10). The good build notifies the recorder with a pulse after replying. The bad build sends the record synchronously before replying.

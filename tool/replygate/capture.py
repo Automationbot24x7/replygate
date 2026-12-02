@@ -1,6 +1,6 @@
 """Record a kernel trace on a QNX 8.0 target over ssh and copy it back.
 
-    replygate capture --target root@172.31.1.121 --run "/tmp/lh_client 100" -o candidate.kev
+    replygate capture --target root@172.31.1.121 --run "/tmp/brake_pedal 200" -o candidate.kev
 
 On the target this runs:  tracelogger -w -s SECONDS -f REMOTE &   (wide mode: event arguments)
 then the --run command (the scenario to observe), waits for tracelogger to finish, and
