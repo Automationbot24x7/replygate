@@ -8,6 +8,8 @@ Replygate checks that from the kernel's own record. It reads QNX 8.0 kernel even
 
 ![Replygate report: brake_ctl waits on edr_log inside every reply](docs/report.png)
 
+**New to QNX tracing?** The [codelab](docs/codelab.md) walks you through it on a QEMU target: record a trace, find the hidden wait by hand with `traceprinter`, then turn it into a rule that fails a build.
+
 ## What it does
 
 | Command | What you get |

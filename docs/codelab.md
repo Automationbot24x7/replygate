@@ -15,7 +15,7 @@ You will work with a small brake-by-wire program: `brake_pedal` (priority 50) as
 
 - QNX SDP 8.0 (the free non-commercial licence from QNX Everywhere), installed on an x86_64 Linux host. Ubuntu 22.04 or 24.04 works, as does Ubuntu 24.04 under WSL2 on Windows 11.
 - QEMU with KVM: `sudo apt install qemu-system-x86 qemu-utils bridge-utils net-tools dnsmasq-base`
-- Python 3.11 or newer, and this repository: `git clone <repo-url> replygate && cd replygate`
+- Python 3.11 or newer, and this repository: `git clone https://github.com/Automationbot24x7/replygate && cd replygate`
 
 ---
 
